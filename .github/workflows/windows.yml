@@ -1,0 +1,42 @@
+name: Windows x64
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    env:
+      CARGO_PROFILE_RELEASE_OPT_LEVEL: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
+      - name: Get PDFium and build
+        shell: bash
+        run: |
+          bash scripts/pdfium.sh
+          bash scripts/package.sh
+      - name: Check PDF, CLI and WebView2
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $env:PAPER_REVIEW_HOME = "$env:RUNNER_TEMP/reviews"
+          $cli = "./dist/Paper-Review/paper-review.exe"
+          Copy-Item docs/sample.pdf test.pdf
+          $review = & $cli read test.pdf | ConvertFrom-Json
+          if ($review.pages.Count -ne 2) { throw "Missing pages" }
+          $item = @{page=1;quote="measures the time needed to locate the passage.";text="When does timing begin?"}
+          @{version=$review.version;suggestions=@($item)} | ConvertTo-Json -Depth 5 | Set-Content suggestions.json -Encoding utf8NoBOM
+          & $cli propose test.pdf suggestions.json
+          & $cli export test.pdf shared.pdf
+          $copy = & $cli read shared.pdf | ConvertFrom-Json
+          if ($copy.comments[0].text -ne $item.text) { throw "Missing annotation" }
+          $app = Start-Process -FilePath "./dist/Paper-Review/Paper Review.exe" -ArgumentList "--smoke shared.pdf" -Wait -PassThru
+          if ($app.ExitCode -ne 0) { throw "WebView2 did not load the PDF" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64
+          path: dist/Paper-Review-Windows-x64.zip

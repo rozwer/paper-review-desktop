@@ -1,0 +1,8 @@
+/target/
+/pdfium/
+/dist/
+*.pdf
+*.PDF
+*.review/
+.paper-review/
+.DS_Store
