@@ -8,7 +8,7 @@ notices() {
   cp LICENSE README.md "$1/"
   cp -R pdfium/LICENSE pdfium/licenses "$1/pdfium/"
   mkdir -p "$1/docs"
-  cp docs/review.png docs/ai.png docs/batch.png docs/sample.pdf "$1/docs/"
+  cp docs/review.png docs/ai.png docs/batch.png docs/sample.pdf docs/reviewed.pdf docs/walkthrough.gif "$1/docs/"
 }
 if [[ "$(uname -s)" == Darwin ]]; then
   root="dist/Paper Review.app/Contents"
@@ -22,8 +22,8 @@ if [[ "$(uname -s)" == Darwin ]]; then
 <key>CFBundleExecutable</key><string>paper-review</string>
 <key>CFBundleIdentifier</key><string>io.github.rozwer.paper-review</string>
 <key>CFBundleName</key><string>Paper Review</string>
-<key>CFBundleShortVersionString</key><string>0.2.0</string>
-<key>CFBundleVersion</key><string>2</string>
+<key>CFBundleShortVersionString</key><string>0.3.0</string>
+<key>CFBundleVersion</key><string>3</string>
 <key>CFBundleLocalizations</key><array><string>ja</string><string>en</string><string>zh-Hans</string><string>zh-Hant</string></array>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>NSHighResolutionCapable</key><true/>

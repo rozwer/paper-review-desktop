@@ -366,6 +366,8 @@ fn sources() -> Result<Vec<u8>> {
         "scripts/package.sh",
         "scripts/pdfium.sh",
         "docs/sample.pdf",
+        "docs/reviewed.pdf",
+        "docs/walkthrough.gif",
         "docs/review.png",
         "docs/batch.png",
         "docs/ai.png"

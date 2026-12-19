@@ -1,0 +1,21 @@
+#openFile, #sourceBtn, #docSelect, #networkBtn, #sharePdf, #reloadPdf,
+#aiDialog label.praise { display:none !important; }
+.demo-bar {
+  display:flex; align-items:center; gap:12px; padding:8px 16px;
+  background:#edf4ff; color:#163771; font-size:13px;
+}
+.demo-bar strong { white-space:nowrap; }
+.topbar .hint-chip, .topbar .divider { display:none; }
+#downloads a { width:100%; justify-content:center; text-decoration:none; font-size:14px; padding:12px; margin-bottom:8px; }
+#resetDemo { margin-left:auto; }
+.mobile-guide { display:none; }
+@media (max-width:900px) {
+  .app { height:100dvh; }
+  .demo-bar { flex-wrap:wrap; gap:4px; padding:6px 8px; font-size:12px; }
+  .demo-bar .btn { padding:6px; font-size:12px; min-height:34px; }
+  .desktop-guide { display:none; }
+  .mobile-guide { display:block; order:1; width:100%; text-align:center; }
+  .app:has(> .composer-pop) .demo-bar { display:none; }
+  .reading .topbar { justify-content:space-evenly; }
+  #saveStatus { display:none; }
+}

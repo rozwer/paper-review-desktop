@@ -1,6 +1,6 @@
 [package]
 name = "paper-review"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 license = "AGPL-3.0-only"
 description = "Local review of PDF manuscripts with an agent-readable interface"
