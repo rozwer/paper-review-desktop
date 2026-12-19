@@ -153,15 +153,14 @@ impl Index {
             }
             let mut piece = String::new();
             for (i, ch) in line["t"].as_str().unwrap().chars().enumerate() {
-                if let Ok([a, b, c, d]) = box4(&line["c"][i]) {
-                    if (x..=x + w).contains(&((a + c) * 0.5))
-                        && (y..=y + h).contains(&((b + d) * 0.5))
-                    {
-                        if line["spaces"].as_array().unwrap().iter().any(|n| *n == i) {
-                            piece.push(' ')
-                        }
-                        piece.push(ch);
+                if let Ok([a, b, c, d]) = box4(&line["c"][i])
+                    && (x..=x + w).contains(&((a + c) * 0.5))
+                    && (y..=y + h).contains(&((b + d) * 0.5))
+                {
+                    if line["spaces"].as_array().unwrap().iter().any(|n| *n == i) {
+                        piece.push(' ')
                     }
+                    piece.push(ch);
                 }
             }
             if !piece.is_empty() {
@@ -248,7 +247,7 @@ pub fn import(path: &Path, mtime: f64) -> Result<Vec<Value>> {
                 "doc":path.file_name().unwrap().to_string_lossy(),"pdf_mtime":mtime,"x":x,"y":y,"w":w,"h":h,
                 "quote":t["quote"].as_str().unwrap_or(""),"selection_rects":t["rects"],"text":t["text"].as_str().context("invalid text")?,
                 "created_at":t["created_at"].as_str().unwrap_or(""),"edited_at":t["edited_at"],"ai":t["ai"].as_bool().unwrap_or(false),
-                "guest":t["guest"].as_bool().unwrap_or(false),"unplaced":t["unplaced"],"resolved":t["resolved"].as_bool().unwrap_or(false),"replies":replies}));
+                "positive":t["positive"]==true,"guest":t["guest"].as_bool().unwrap_or(false),"unplaced":t["unplaced"],"resolved":t["resolved"].as_bool().unwrap_or(false),"replies":replies}));
         }
     }
     out.sort_by_key(|v| v["number"].as_u64());
@@ -275,7 +274,10 @@ pub fn export(path: &Path, idx: &Index, comments: &[Value]) -> Result<Vec<u8>> {
                 .and_then(|(_, v)| v.as_dict().ok())
                 .is_none_or(|a| !a.has(b"PaperReviewV1"))
         });
-        let page = &idx.pages[p as usize - 1];
+        let page = idx
+            .pages
+            .get(p as usize - 1)
+            .context("ページ情報を確認できません")?;
         let (w, h) = (
             page["width"].as_f64().unwrap(),
             page["height"].as_f64().unwrap(),
@@ -293,11 +295,15 @@ pub fn export(path: &Path, idx: &Index, comments: &[Value]) -> Result<Vec<u8>> {
                 c["disp_rects"].clone()
             };
             let thread = json!({"number":c["number"],"quote":c["quote"],"text":c["text"],"resolved":c["resolved"],
-                "box":[x,y,dx,dy],"rects":rects,"replies":c["replies"],"ai":c["ai"],"guest":c["guest"],
+                "box":[x,y,dx,dy],"rects":rects,"replies":c["replies"],"positive":c["positive"]==true,"ai":c["ai"],"guest":c["guest"],
                 "unplaced":missing,"created_at":c["created_at"],"edited_at":c["edited_at"]});
             let mut body = String::new();
             if missing {
                 body.push_str("改訂前の指摘（位置不明）\n")
+            }
+            let positive = c["positive"] == true;
+            if positive {
+                body.push_str("良い点　")
             }
             if c["ai"] == true {
                 body.push_str("AI提案　")
@@ -315,8 +321,8 @@ pub fn export(path: &Path, idx: &Index, comments: &[Value]) -> Result<Vec<u8>> {
             let done = c["resolved"] == true;
             let mut ann = dictionary! {
                 "Type"=>"Annot", "P"=>oid,"F"=>4, "T"=>text_string(&format!("Paper Review #{}",c["number"])),
-                "Subj"=>text_string(if done{"解決済み"}else{"未解決"}),"Contents"=>text_string(&body),
-                "C"=>nums(if done{&[0.19,0.78,0.53]}else{&[1.,0.75,0.12]}),
+                "Subj"=>text_string(if positive{"良い点"}else if done{"解決済み"}else{"未解決"}),"Contents"=>text_string(&body),
+                "C"=>nums(if positive{&[0.04,0.73,0.59]}else if done{&[0.19,0.78,0.53]}else{&[1.,0.75,0.12]}),
                 "PaperReviewV1"=>text_string(&thread.to_string()),
                 "Rect"=>nums(&[x*w,(1.-y-dy)*h,(x+dx)*w,(1.-y)*h]),
             };

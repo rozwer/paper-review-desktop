@@ -129,7 +129,9 @@ impl Review {
         fs::rename(tmp, file)?;
         let mut md = format!("# {} のレビュー\n", self.key);
         for c in &self.rows {
-            let state = if c["resolved"] == true {
+            let state = if c["positive"] == true {
+                "良い点"
+            } else if c["resolved"] == true {
                 "解決済み"
             } else {
                 "未解決"
@@ -170,18 +172,23 @@ impl Review {
         } else if (row["pdf_mtime"].as_f64().unwrap_or(0.) - self.mtime).abs() >= 0.001 {
             status = "stale";
             let quote = row["quote"].as_str().unwrap_or("");
-            let hits = (1..=self.idx.pages.len())
-                .filter_map(|i| self.idx.locate(i, quote).map(|b| (i, b)))
-                .collect::<Vec<_>>();
-            if hits.len() == 1 {
-                p = hits[0].0;
-                let pos = bounds(&hits[0].1);
+            let needle: String = quote.split_whitespace().collect();
+            let mut hits = self.idx.texts.iter().enumerate().filter_map(|(i, text)| {
+                let text: String = text.split_whitespace().collect();
+                (!needle.is_empty() && text.contains(&needle)).then_some(i + 1)
+            });
+            if let Some(page) = hits.next()
+                && hits.next().is_none()
+                && let Some(boxes) = self.idx.locate(page, quote)
+            {
+                p = page;
+                let pos = bounds(&boxes);
                 if bbox[2] + bbox[3] < 0.008 {
                     bbox[0] = pos[0] + pos[2] / 2.;
                     bbox[1] = pos[1] + pos[3] / 2.
                 } else {
                     bbox = pos;
-                    rects = json!(hits[0].1).as_array().unwrap().clone()
+                    rects = json!(boxes).as_array().unwrap().clone()
                 }
                 status = "moved"
             }
@@ -200,7 +207,7 @@ impl Review {
             let v=self.resolve(c);
             let boxes=if v["disp_rects"].as_array().unwrap().is_empty(){json!([[v["disp_x"],v["disp_y"],v["disp_w"],v["disp_h"]]])}else{v["disp_rects"].clone()};
             json!({"id":c["id"],"number":c["number"],"text":c["text"],"quote":c["quote"],"new_quote":v["new_quote"],"resolved":c["resolved"],"replies":c["replies"],
-            "author":if c["ai"]==true{"ai"}else if c["guest"]==true{"guest"}else{"local"},"anchor_status":v["anchor_status"],"page":v["disp_page"],"boxes":boxes,"created_at":c["created_at"],"edited_at":c["edited_at"],
+            "positive":c["positive"]==true,"author":if c["ai"]==true{"ai"}else if c["guest"]==true{"guest"}else{"local"},"anchor_status":v["anchor_status"],"page":v["disp_page"],"boxes":boxes,"created_at":c["created_at"],"edited_at":c["edited_at"],
             "snapshot":if v["has_snap"]==true{Some(self.snap(c["id"].as_str().unwrap()))}else{None}})
         }).collect::<Vec<_>>();
         let pages = self
@@ -238,12 +245,16 @@ impl Review {
                 .locate(p, quote)
                 .with_context(|| format!("{p}ページの引用を一意に特定できません"))?;
             if self.rows.iter().chain(pending.iter()).any(|c| {
-                c["ai"] == true && c["page"] == p && c["text"] == text && c["quote"] == quote
+                c["ai"] == true
+                    && (c["positive"] == true) == (s["positive"] == true)
+                    && c["page"] == p
+                    && c["text"] == text
+                    && c["quote"] == quote
             }) {
                 continue;
             }
             let [x, y, w, h] = bounds(&rects);
-            pending.push(json!({"page":p,"text":text,"quote":quote,"ai":true,"x":x,"y":y,"w":w,"h":h,"selection_rects":rects}));
+            pending.push(json!({"page":p,"text":text,"quote":quote,"ai":true,"positive":s["positive"]==true,"x":x,"y":y,"w":w,"h":h,"selection_rects":rects}));
         }
         let mut numbers = vec![];
         for row in pending {
@@ -267,6 +278,51 @@ impl Review {
         self.snapshot(&row)?;
         self.rows.push(row.clone());
         Ok(self.resolve(&row))
+    }
+    pub fn resolve_selected(&mut self, v: &Value) -> Result<Value> {
+        ensure!(
+            v["version"] == self.version(),
+            "原稿の版が違います。最新のJSONを取得してください。"
+        );
+        let ids: Vec<String> = serde_json::from_value(v["ids"].clone())?;
+        let unique = ids.iter().collect::<std::collections::HashSet<_>>();
+        ensure!(
+            !ids.is_empty() && unique.len() == ids.len(),
+            "対象のコメントIDを重複なく指定してください。"
+        );
+        let originals = if v["originals"].is_null() {
+            None
+        } else {
+            Some(serde_json::from_value::<Vec<(String, String)>>(
+                v["originals"].clone(),
+            )?)
+        };
+        let mut changed = vec![];
+        for id in ids {
+            let row = self
+                .rows
+                .iter()
+                .find(|c| c["id"] == id && c["positive"] != true)
+                .context("解決する指摘を選び直してください。")?;
+            if let Some(ref items) = originals {
+                ensure!(
+                    items.iter().any(|(i, t)| i == &id && row["text"] == *t),
+                    "指摘が変更されました。選び直してください。"
+                );
+            }
+            if row["resolved"] != true {
+                changed.push(id)
+            }
+        }
+        if !changed.is_empty() {
+            for row in &mut self.rows {
+                if changed.iter().any(|i| row["id"] == *i) {
+                    row["resolved"] = json!(true)
+                }
+            }
+            self.save()?;
+        }
+        Ok(json!({"resolved":changed.len(),"ids":changed}))
     }
     pub fn write(&mut self, method: &str, route: &str, v: &Value, guest: bool) -> Result<Value> {
         let path = route
@@ -296,12 +352,14 @@ impl Review {
                 } else {
                     vec![]
                 };
-                self.append(json!({"page":page,"x":x,"y":y,"w":w,"h":h,"quote":quote,"text":txt()?,"guest":guest,"selection_rects":rects}))?
+                self.append(json!({"page":page,"x":x,"y":y,"w":w,"h":h,"quote":quote,"text":txt()?,"guest":guest,"positive":v["positive"]==true,"selection_rects":rects}))?
             }
+            ("POST", "/resolve") if !guest => return self.resolve_selected(v),
             ("POST", "/resolve-all" | "/resolve-stale") if !guest => {
                 let mut n = 0;
                 for i in 0..self.rows.len() {
-                    if self.rows[i]["resolved"] != true
+                    if self.rows[i]["positive"] != true
+                        && self.rows[i]["resolved"] != true
                         && (path == "/resolve-all"
                             || self.resolve(&self.rows[i])["anchor_status"] == "stale")
                     {
@@ -330,7 +388,7 @@ impl Review {
                         self.resolve(&self.rows[i])
                     }
                     "PATCH" if !guest => {
-                        if v["resolved"].is_boolean() {
+                        if row["positive"] != true && v["resolved"].is_boolean() {
                             row["resolved"] = v["resolved"].clone()
                         }
                         if v["text"].is_string() {
@@ -348,6 +406,12 @@ impl Review {
                                 v["original"].is_null() || v["original"] == msg["text"],
                                 "別の画面で変更されました"
                             );
+                            if v["reply_id"].is_null() && v["positive"].is_boolean() {
+                                msg["positive"] = v["positive"].clone();
+                                if msg["positive"] == true {
+                                    msg["resolved"] = json!(false)
+                                }
+                            }
                             msg["text"] = json!(txt()?);
                             msg["edited_at"] = json!(now());
                         }
@@ -369,7 +433,7 @@ impl Review {
         let rows = self
             .rows
             .iter()
-            .filter(|r| v["scope"] == "all" || r["resolved"] != true)
+            .filter(|r| v["scope"] == "all" || (r["resolved"] != true && r["positive"] != true))
             .map(|c| self.resolve(c))
             .collect::<Vec<_>>();
         pdf::export(&self.path, &self.idx, &rows)

@@ -8,7 +8,7 @@ notices() {
   cp LICENSE README.md "$1/"
   cp -R pdfium/LICENSE pdfium/licenses "$1/pdfium/"
   mkdir -p "$1/docs"
-  cp docs/review.png docs/ai.png docs/sample.pdf "$1/docs/"
+  cp docs/review.png docs/ai.png docs/batch.png docs/sample.pdf "$1/docs/"
 }
 if [[ "$(uname -s)" == Darwin ]]; then
   root="dist/Paper Review.app/Contents"

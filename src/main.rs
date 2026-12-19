@@ -52,11 +52,18 @@ fn cli(args: &[String]) -> Result<()> {
     let mut review = Review::open(&p)?;
     match args[0].as_str() {
         "read" => println!("{}", serde_json::to_string_pretty(&review.context())?),
-        "propose" => {
+        "propose" | "resolve" => {
             let value = serde_json::from_slice(&fs::read(
                 args.get(2).context("Specify suggestions.json")?,
             )?)?;
-            println!("{}", review.propose(&value)?)
+            println!(
+                "{}",
+                if args[0] == "resolve" {
+                    review.resolve_selected(&value)?
+                } else {
+                    review.propose(&value)?
+                }
+            )
         }
         "export" => {
             use std::io::Write;
@@ -78,22 +85,35 @@ fn main() -> Result<()> {
     let args = std::env::args().skip(1).collect::<Vec<_>>();
     if matches!(
         args.first().map(String::as_str),
-        Some("read" | "propose" | "export")
+        Some("read" | "propose" | "resolve" | "export")
     ) {
         return cli(&args);
     }
     let mut paths = vec![];
     let mut desktop = true;
     let mut smoke = false;
+    let mut source = None;
     let mut port = 0;
     let mut iter = args.into_iter();
     while let Some(a) = iter.next() {
         match a.as_str() {
             "--no-browser" => desktop = false,
             "--smoke" => smoke = true,
+            "--source" => {
+                source = Some(PathBuf::from(
+                    iter.next().context("元ファイルを指定してください")?,
+                ))
+            }
             "--port" => port = iter.next().context("port")?.parse()?,
             _ => paths.push(std::path::absolute(a)?),
         }
+    }
+    if let Some(src) = source {
+        ensure!(
+            paths.len() == 1 && paths[0].is_file() && ext(&paths[0]) == "pdf",
+            "--source はPDF 1件と指定してください"
+        );
+        inputs::attach(&paths[0], &filename(&src)?, &fs::read(&src)?)?;
     }
     if !desktop && port == 0 {
         port = std::env::var("PORT")

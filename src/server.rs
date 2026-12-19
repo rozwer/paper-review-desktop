@@ -104,6 +104,7 @@ impl Library {
                             route,
                             "/api/share"
                                 | "/api/comments/resolve-stale"
+                                | "/api/comments/resolve"
                                 | "/api/comments/resolve-all"
                         ))
             }
@@ -212,7 +213,9 @@ impl Library {
                 if self.live.is_none() {
                     network::identity()?;
                 }
-                return json(json!({"session":self.live.as_ref().map(|l|l.details()).transpose()?}));
+                return json(
+                    json!({"session":self.live.as_ref().map(|l|l.details()).transpose()?}),
+                );
             }
             ("POST", "/api/tailscale/targets") => return json(json!(network::targets()?)),
             _ => (),
@@ -345,6 +348,7 @@ fn sources() -> Result<Vec<u8>> {
         "scripts/pdfium.sh",
         "docs/sample.pdf",
         "docs/review.png",
+        "docs/batch.png",
         "docs/ai.png"
     );
     Ok(zip.finish()?.into_inner())

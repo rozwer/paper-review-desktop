@@ -4,24 +4,42 @@
 
 Paper Review Desktop は開発中の Rust 製デスクトップアプリです。Python を入れずに動き、PDF の描画には PDFium を使います。macOS（Apple Silicon）と Windows（x64）を対象にしています。
 
-![原稿の本文や図表に指摘を付け、右側の一覧でコメントと返信を編集している画面](docs/review.png)
+[macOS・Windows 版のダウンロード](https://github.com/rozwer/paper-review-desktop/releases)
+
+![本文の選択とコメントへの返信](docs/review.png)
 
 ## AIにレビューを渡す
 
 画面下の「AIに渡す」を押すと、同じ PC で動く Claude Code や Codex にそのまま貼り付けられる依頼文をコピーできます。別環境の AI に渡すときは「JSONを保存」で書き出し、戻ってきた提案 JSON を「AIの提案を取り込む」に貼り付けて「指摘として追加」を押すと PDF 上に反映されます。
 
-![「AIに渡す」画面で依頼文のコピーや提案JSONの取り込みを行う様子](docs/ai.png)
+![AIに修正した指摘だけ解決するよう依頼する画面](docs/ai.png)
 
 ターミナルやエージェントからは CLI で直接読み書きすることもできます。
 
 ```sh
 paper-review read paper.pdf
 paper-review propose paper.pdf suggestions.json
+paper-review resolve paper.pdf done.json
+paper-review export paper.pdf reviewed.pdf
 ```
 
-`paper-review read paper.pdf` で原稿の本文とレビュー内容を読み出し、`paper-review propose paper.pdf suggestions.json` で AI が作った提案 JSON を PDF の指摘として取り込めます。
+`read` はページごとの本文とコメントを JSON で出力します。`propose` で AI の提案を指摘に追加し、`resolve` で対応した指摘を解決できます。`export` はすべてのコメントを注釈付き PDF に保存します。
 
-アプリが外部の AI サービスへ原稿やコメントを自動で送信することはありません。手元の原稿ファイルを自動で書き換えることもありません。
+提案ファイルの例です。`version` は `read` の出力から、引用は対象のページで 1 箇所だけに一致する文章から取ります。
+
+```json
+{"version":123,"suggestions":[{"page":1,"quote":"本文からの引用","text":"指摘と修正案"}]}
+```
+
+良かった点には提案ごとに `"positive": true` を付けられます。
+
+対応した指摘だけを解決するときは、`read` で最新の `version` とコメントの `id` を確認し、次の形式で `done.json` に保存します。アプリの起動中は `GET /api/ai?doc=原稿名` で同じ情報を読み、`POST /api/comments/resolve?doc=原稿名` にこの JSON を送ることもできます。ヘッダーは `X-Paper-Review: 1` と `Content-Type: application/json` です。
+
+```json
+{"version":123,"ids":["1a2b3c4d5e","6f7a8b9c0d"]}
+```
+
+保存した JSON には原稿全文とローカルのファイルパスが含まれます。アプリが外部の AI サービスへ原稿やコメントを自動で送信することはありません。手元の原稿ファイルを自動で書き換えることもありません。
 
 ## 原稿を開いてコメントを書く
 
@@ -34,6 +52,16 @@ PDF 上で指摘を付ける操作は 3 通りあります。
 - **ピン**では、一点をクリックしてその場所を指します。
 
 指摘を書いて「投稿」を押すと右の一覧に並びます。投稿したコメントと返信はどちらも「編集」から修正でき、対応が終わった項目は「解決」で整理できます。
+
+## 良かった点を伝える・対応した指摘をまとめて解決する
+
+「この一文で研究の狙いが伝わった」など、残してほしい箇所には投稿欄で「良い点」を付けられます。次の投稿ではチェックが外れます。後から「編集」で切り替えることもできます。「良い点」は未解決の件数に入らず、共有用 PDF には「すべてのコメント」を選んだときに入ります。
+
+「一括解決」を押すと未解決の指摘が並びます。対応したものだけを選んで確定します。たとえば、下の画面では 3 件のうち 2 件を解決し、残りの 1 件は後で見直せます。
+
+![一括解決で対応した2件だけを選んだ画面](docs/batch.png)
+
+AI に原稿の一部を直してもらうときは、「AIに渡す」で「修正した指摘だけ解決するよう依頼」にチェックを入れ、依頼文と編集するファイルの場所を伝えます。通常の依頼文では原稿の変更を求めません。
 
 ## 共有用PDFで往復する
 

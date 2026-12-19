@@ -29,11 +29,17 @@ jobs:
           $review = & $cli read test.pdf | ConvertFrom-Json
           if ($review.pages.Count -ne 2) { throw "Missing pages" }
           $item = @{page=1;quote="measures the time needed to locate the passage.";text="When does timing begin?"}
-          @{version=$review.version;suggestions=@($item)} | ConvertTo-Json -Depth 5 | Set-Content suggestions.json -Encoding utf8NoBOM
+          $good = @{page=1;quote="Reading task";text="Clear steps.";positive=$true}
+          $other = @{page=1;quote="Study design";text="Include criteria."}
+          @{version=$review.version;suggestions=@($item,$good,$other)} | ConvertTo-Json -Depth 5 | Set-Content suggestions.json -Encoding utf8NoBOM
           & $cli propose test.pdf suggestions.json
+          $pending = & $cli read test.pdf | ConvertFrom-Json
+          @{version=$pending.version;ids=@($pending.comments[0].id)} | ConvertTo-Json | Set-Content done.json -Encoding utf8NoBOM
+          & $cli resolve test.pdf done.json
           & $cli export test.pdf shared.pdf
           $copy = & $cli read shared.pdf | ConvertFrom-Json
           if ($copy.comments[0].text -ne $item.text) { throw "Missing annotation" }
+          if (!$copy.comments[0].resolved -or !$copy.comments[1].positive -or $copy.comments[2].resolved) { throw "Incorrect review state" }
           $app = Start-Process -FilePath "./dist/Paper-Review/Paper Review.exe" -ArgumentList "--smoke shared.pdf" -Wait -PassThru
           if ($app.ExitCode -ne 0) { throw "WebView2 did not load the PDF" }
       - uses: actions/upload-artifact@v4
