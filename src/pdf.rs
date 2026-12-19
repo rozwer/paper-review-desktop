@@ -256,7 +256,12 @@ pub fn import(path: &Path, mtime: f64) -> Result<Vec<Value>> {
 fn nums(values: &[f64]) -> Object {
     Object::Array(values.iter().map(|x| Object::Real(*x)).collect())
 }
-pub fn export(path: &Path, idx: &Index, comments: &[Value]) -> Result<Vec<u8>> {
+pub fn export(
+    path: &Path,
+    idx: &Index,
+    comments: &[Value],
+    lang: crate::Locale,
+) -> Result<Vec<u8>> {
     ensure!(!comments.is_empty(), "共有するコメントがありません");
     let mut doc = Document::load(path)?;
     for (p, oid) in doc.get_pages() {
@@ -299,29 +304,33 @@ pub fn export(path: &Path, idx: &Index, comments: &[Value]) -> Result<Vec<u8>> {
                 "unplaced":missing,"created_at":c["created_at"],"edited_at":c["edited_at"]});
             let mut body = String::new();
             if missing {
-                body.push_str("改訂前の指摘（位置不明）\n")
+                body.push_str(&lang["oldNote"]);
+                body.push('\n');
             }
             let positive = c["positive"] == true;
             if positive {
-                body.push_str("良い点　")
+                body.push_str(&lang["praise"]);
+                body.push('　');
             }
             if c["ai"] == true {
-                body.push_str("AI提案　")
+                body.push_str(&lang["aiBadge"]);
+                body.push('　');
             }
             body.push_str(c["text"].as_str().unwrap_or(""));
             if let Some(q) = c["quote"].as_str().filter(|q| !q.is_empty()) {
-                body.push_str(&format!("\n\n引用　{q}"))
+                body.push_str(&format!("\n\n{}　{q}", &lang["quote"]))
             }
             for reply in c["replies"].as_array().context("invalid replies")? {
                 body.push_str(&format!(
-                    "\n\n返信　{}",
+                    "\n\n{}　{}",
+                    &lang["reply"],
                     reply["text"].as_str().unwrap_or("")
                 ))
             }
             let done = c["resolved"] == true;
             let mut ann = dictionary! {
                 "Type"=>"Annot", "P"=>oid,"F"=>4, "T"=>text_string(&format!("Paper Review #{}",c["number"])),
-                "Subj"=>text_string(if positive{"良い点"}else if done{"解決済み"}else{"未解決"}),"Contents"=>text_string(&body),
+                "Subj"=>text_string(if positive{&lang["praise"]}else if done{&lang["resolved"]}else{&lang["pending"]}),"Contents"=>text_string(&body),
                 "C"=>nums(if positive{&[0.04,0.73,0.59]}else if done{&[0.19,0.78,0.53]}else{&[1.,0.75,0.12]}),
                 "PaperReviewV1"=>text_string(&thread.to_string()),
                 "Rect"=>nums(&[x*w,(1.-y-dy)*h,(x+dx)*w,(1.-y)*h]),

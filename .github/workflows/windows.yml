@@ -24,6 +24,7 @@ jobs:
         run: |
           $ErrorActionPreference = "Stop"
           $env:PAPER_REVIEW_HOME = "$env:RUNNER_TEMP/reviews"
+          $env:PAPER_REVIEW_LANG = "zh-Hant"
           $cli = "./dist/Paper-Review/paper-review.exe"
           Copy-Item docs/sample.pdf test.pdf
           $review = & $cli read test.pdf | ConvertFrom-Json
@@ -36,6 +37,8 @@ jobs:
           $pending = & $cli read test.pdf | ConvertFrom-Json
           @{version=$pending.version;ids=@($pending.comments[0].id)} | ConvertTo-Json | Set-Content done.json -Encoding utf8NoBOM
           & $cli resolve test.pdf done.json
+          $md = Get-Content test.pdf.review/review_comments.md -Raw -Encoding utf8
+          if (!$md.Contains("優點") -or !$md.Contains("已解決")) { throw "Missing translated review labels" }
           & $cli export test.pdf shared.pdf
           $copy = & $cli read shared.pdf | ConvertFrom-Json
           if ($copy.comments[0].text -ne $item.text) { throw "Missing annotation" }

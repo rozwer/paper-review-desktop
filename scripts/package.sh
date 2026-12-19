@@ -22,8 +22,9 @@ if [[ "$(uname -s)" == Darwin ]]; then
 <key>CFBundleExecutable</key><string>paper-review</string>
 <key>CFBundleIdentifier</key><string>io.github.rozwer.paper-review</string>
 <key>CFBundleName</key><string>Paper Review</string>
-<key>CFBundleShortVersionString</key><string>0.1.0</string>
-<key>CFBundleVersion</key><string>1</string>
+<key>CFBundleShortVersionString</key><string>0.2.0</string>
+<key>CFBundleVersion</key><string>2</string>
+<key>CFBundleLocalizations</key><array><string>ja</string><string>en</string><string>zh-Hans</string><string>zh-Hant</string></array>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>NSHighResolutionCapable</key><true/>
 <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>

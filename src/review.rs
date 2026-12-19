@@ -35,6 +35,7 @@ pub fn bounds(boxes: &[[f64; 4]]) -> [f64; 4] {
     [l, t, (r - l).min(1.), (b - t).min(1.)]
 }
 pub struct Review {
+    pub lang: Locale,
     pub path: PathBuf,
     pub key: String,
     pub dir: PathBuf,
@@ -44,13 +45,14 @@ pub struct Review {
     pub cache: std::collections::HashMap<usize, Vec<u8>>,
 }
 impl Review {
-    pub fn open(path: &Path) -> Result<Self> {
+    pub fn open(path: &Path, lang: Locale) -> Result<Self> {
         let key = filename(path)?;
         let mtime = stamp(path)?;
         let idx = pdf::Index::read(path)?;
         ensure!(!idx.pages.is_empty(), "PDFが空です");
         let dir = folder(path);
         let mut r = Self {
+            lang,
             path: path.into(),
             key,
             dir,
@@ -83,7 +85,7 @@ impl Review {
     }
     pub fn reload(&mut self) -> Result<()> {
         if stamp(&self.path)? != self.mtime {
-            *self = Self::open(&self.path)?;
+            *self = Self::open(&self.path, self.lang)?;
             return Ok(());
         }
         if self.file().exists() {
@@ -127,26 +129,35 @@ impl Review {
         let tmp = self.dir.join(format!("{}.tmp", id(16)));
         fs::write(&tmp, serde_json::to_vec_pretty(&self.rows)?)?;
         fs::rename(tmp, file)?;
-        let mut md = format!("# {} のレビュー\n", self.key);
+        let lang = self.lang;
+        let mut md = format!("# {}\n", lang["reviewTitle"].replace("{0}", &self.key));
         for c in &self.rows {
             let state = if c["positive"] == true {
-                "良い点"
+                &lang["praise"]
             } else if c["resolved"] == true {
-                "解決済み"
+                &lang["resolved"]
             } else {
-                "未解決"
+                &lang["pending"]
             };
             md += &format!(
                 "\n## #{} p.{} {} {}\n\n> {}\n\n{}\n",
                 c["number"],
                 c["page"],
                 state,
-                if c["ai"] == true { "AI提案" } else { "" },
+                if c["ai"] == true {
+                    &lang["aiBadge"]
+                } else {
+                    ""
+                },
                 c["quote"].as_str().unwrap_or(""),
                 c["text"].as_str().unwrap_or("")
             );
             for r in c["replies"].as_array().unwrap() {
-                md += &format!("\n- 返信　{}\n", r["text"].as_str().unwrap_or(""))
+                md += &format!(
+                    "\n- {}　{}\n",
+                    &lang["reply"],
+                    r["text"].as_str().unwrap_or("")
+                )
             }
         }
         fs::write(self.dir.join("review_comments.md"), md)?;
@@ -436,6 +447,6 @@ impl Review {
             .filter(|r| v["scope"] == "all" || (r["resolved"] != true && r["positive"] != true))
             .map(|c| self.resolve(c))
             .collect::<Vec<_>>();
-        pdf::export(&self.path, &self.idx, &rows)
+        pdf::export(&self.path, &self.idx, &rows, self.lang)
     }
 }

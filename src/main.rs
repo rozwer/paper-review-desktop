@@ -2,6 +2,8 @@
     all(target_os = "windows", feature = "windowed"),
     windows_subsystem = "windows"
 )]
+mod i18n;
+use i18n::Locale;
 mod pdf;
 use anyhow::{Context, Result, ensure};
 use serde_json::{Value, json};
@@ -49,7 +51,7 @@ fn string<'a>(v: &'a Value, key: &str) -> Result<&'a str> {
 fn cli(args: &[String]) -> Result<()> {
     pdf::init()?;
     let p = std::path::absolute(args.get(1).context("Specify a PDF")?)?;
-    let mut review = Review::open(&p)?;
+    let mut review = Review::open(&p, Locale::system())?;
     match args[0].as_str() {
         "read" => println!("{}", serde_json::to_string_pretty(&review.context())?),
         "propose" | "resolve" => {

@@ -113,8 +113,8 @@ impl Library {
         };
         allowed.then(|| (role, route.into()))
     }
-    fn html(&self, role: Role) -> String {
-        let mut page = include_str!("index.html").to_owned();
+    fn html(&self, role: Role, lang: Locale) -> String {
+        let mut page = lang.html(include_str!("index.html"));
         let mut options = String::new();
         let mut option = |name: &str| {
             let s = name
@@ -152,7 +152,7 @@ impl Library {
     }
     fn dispatch(
         &mut self,
-        role: Role,
+        (role, lang): (Role, Locale),
         method: &str,
         path: &str,
         q: &Params,
@@ -162,7 +162,7 @@ impl Library {
         let key = q.get("doc").map(String::as_str).unwrap_or("");
         let json = |v: Value| Ok(Json(v).into_response());
         match (method, path) {
-            ("GET", "/") => return Ok(Html(self.html(role)).into_response()),
+            ("GET", "/") => return Ok(Html(self.html(role, lang)).into_response()),
             ("GET", "/api/software") => {
                 return Ok(attachment("paper-review-source.zip", sources()?));
             }
@@ -199,7 +199,7 @@ impl Library {
                     name = format!("{}-{name}", id(6))
                 }
                 let p = inputs::upload(&self.dir, &name, doc, files.remove("source"))?;
-                let review = Review::open(&p)?;
+                let review = Review::open(&p, lang)?;
                 fs::write(p.parent().unwrap().join("ready"), &name)?;
                 self.files.insert(name.clone(), p);
                 self.current = Some(review);
@@ -222,9 +222,10 @@ impl Library {
         }
         let p = self.files.get(key).context("原稿が見つかりません")?;
         if self.current.as_ref().is_none_or(|r| r.key != key) {
-            self.current = Some(Review::open(p)?)
+            self.current = Some(Review::open(p, lang)?)
         }
         let r = self.current.as_mut().unwrap();
+        r.lang = lang;
         r.reload()?;
         let local = role == Role::Local;
         let source = if local { review::source(p) } else { None };
@@ -339,6 +340,8 @@ fn sources() -> Result<Vec<u8>> {
         "README.md",
         "src/main.rs",
         "src/index.html",
+        "src/i18n.rs",
+        "src/messages.json",
         "src/pdf.rs",
         "src/review.rs",
         "src/server.rs",
@@ -354,7 +357,7 @@ fn sources() -> Result<Vec<u8>> {
     Ok(zip.finish()?.into_inner())
 }
 const LIMIT: usize = 150 * 1024 * 1024;
-async fn respond(app: &App, request: Request) -> Result<Response> {
+async fn respond(app: &App, request: Request, lang: Locale) -> Result<Response> {
     let path = request.uri().path().to_owned();
     let q = url::form_urlencoded::parse(request.uri().query().unwrap_or("").as_bytes())
         .into_owned()
@@ -405,16 +408,17 @@ async fn respond(app: &App, request: Request) -> Result<Response> {
     app.library
         .lock()
         .unwrap()
-        .dispatch(role, &method, &route, &q, files, &body)
+        .dispatch((role, lang), &method, &route, &q, files, &body)
 }
 async fn handler(State(app): State<App>, request: Request) -> Response {
-    let mut res = respond(&app, request).await.unwrap_or_else(|e| {
+    let lang = Locale::request(request.headers(), request.uri().query().unwrap_or(""));
+    let mut res = respond(&app, request, lang).await.unwrap_or_else(|e| {
         let code = if e.to_string() == "PDF changed" {
             StatusCode::CONFLICT
         } else {
             StatusCode::BAD_REQUEST
         };
-        (code, Json(json!({"error":e.to_string()}))).into_response()
+        (code, Json(json!({"error":lang.error(&e.to_string())}))).into_response()
     });
     for (k, v) in [
         ("cache-control", "no-store"),

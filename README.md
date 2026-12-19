@@ -1,5 +1,9 @@
 # Paper Review Desktop
 
+[English](#english) · [简体中文](#简体中文) · [繁體中文](#繁體中文)
+
+初回は端末やブラウザの言語に合わせて表示します。上部の言語メニューで日本語、英語、中国語（簡体字・繁体字）を切り替えられます。AI への依頼文と PDF の注釈ラベルも切り替わり、原稿やコメントの本文はそのまま残ります。
+
 たとえば、論文の締切前に組版した PDF を読み返しながら「第 2 節の式 (3) の記号が本文と合っていない」「表 1 の単位が抜けている」と気になった箇所へコメントを付けていくとします。Paper Review Desktop で本文をなぞったり図表を囲んだりして書き残すと、手元の Claude Code や Codex などの AI が、ページごとの本文、コメント、返信、切り抜き画像をそのまま読み出せます。「未解決の指摘をもとに修正案を作って」と頼めば、ページ番号や引用箇所を書き写さずに原稿の修正が進みます。AI が見つけた改善点を JSON で取り込み、PDF 上の指摘として一覧に並べることもできます。
 
 Paper Review Desktop は開発中の Rust 製デスクトップアプリです。Python を入れずに動き、PDF の描画には PDFium を使います。macOS（Apple Silicon）と Windows（x64）を対象にしています。
@@ -105,3 +109,25 @@ TeX は信頼できる原稿だけを開いてください。既定では LuaLaT
 ## ライセンス
 
 [GNU AGPL v3.0 only](LICENSE) で公開しています。レビュー画面右下の「ソース · AGPL」から実行中のアプリのソースコードを取得できます。
+
+
+## English
+
+[Download a build](https://github.com/rozwer/paper-review-desktop/releases/latest), extract the ZIP and open `Paper Review.exe` on Windows x64 or `Paper Review.app` on Apple Silicon Macs. Choose **English** in the top bar. Drag across text to quote it, Shift-drag to mark a figure, or click to leave a pin. Check **Praise** when you want to highlight a strength. **Resolve multiple** lets you select just the comments you have addressed.
+
+**Share PDF** saves an annotated copy with quotes and replies. **Share with AI** prepares a prompt for a local agent. The JSON includes the full manuscript and local file paths. Nothing is sent automatically.
+
+## 简体中文
+
+[下载应用](https://github.com/rozwer/paper-review-desktop/releases/latest)，解压后在 Windows x64 上打开 `Paper Review.exe`，在搭载 Apple 芯片的 Mac 上打开 `Paper Review.app`。在顶部选择「简体中文」。拖动选择文字即可引用，按住 Shift 拖动可框选图表，单击可标记位置。想肯定某处的写法时，勾选「亮点」即可。点击「批量解决」，只选择已处理的评论。
+
+「分享 PDF」会生成带有批注、引文和回复的副本。「交给 AI」会为本机的 AI 助手准备提示词。导出的 JSON 包含稿件全文和本地文件路径，应用不会自动发送这些内容。
+
+## 繁體中文
+
+[下載應用程式](https://github.com/rozwer/paper-review-desktop/releases/latest)，解壓縮後在 Windows x64 開啟 `Paper Review.exe`，在搭載 Apple 晶片的 Mac 開啟 `Paper Review.app`。在頂端選擇「繁體中文」。拖曳選取文字即可引用，按住 Shift 拖曳可框選圖表，點一下可標記位置。想肯定某處的寫法時，勾選「優點」即可。點選「批次解決」，只選擇已處理的留言。
+
+「分享 PDF」會產生含有註解、引文與回覆的副本。「交給 AI」會為本機的 AI 助理準備提示詞。匯出的 JSON 包含稿件全文與本機檔案路徑，應用程式不會自動傳送這些內容。
+
+
+CLI の出力で使う言語は環境変数 `PAPER_REVIEW_LANG` に `ja`、`en`、`zh-Hans`、`zh-Hant` のいずれかを設定して指定できます。JSON のキーはどの言語でも同じです。
