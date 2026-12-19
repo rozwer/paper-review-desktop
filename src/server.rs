@@ -103,6 +103,9 @@ impl Library {
                         && matches!(
                             route,
                             "/api/share"
+                                | "/api/tailscale/status"
+                                | "/api/tailscale/duration"
+                                | "/api/tailscale/stop"
                                 | "/api/comments/resolve-stale"
                                 | "/api/comments/resolve"
                                 | "/api/comments/resolve-all"
@@ -206,8 +209,21 @@ impl Library {
                 return json(json!({"doc":name}));
             }
             ("POST", "/api/tailscale/stop") => {
-                self.live = None;
+                if role == Role::Owner {
+                    // Revoke the link immediately, then close Serve after this response.
+                    self.live.as_mut().context("session")?.expires = 0;
+                } else {
+                    self.live = None;
+                }
                 return json(json!({}));
+            }
+            ("POST", "/api/tailscale/duration") => {
+                let input: Value = serde_json::from_slice(data)?;
+                let minutes = input["minutes"].as_i64().context("duration")?;
+                ensure!(matches!(minutes, 30 | 60 | 180), "invalid duration");
+                let live = self.live.as_mut().context("session")?;
+                live.expires = chrono::Utc::now().timestamp_millis() + minutes * 60_000;
+                return json(live.details()?);
             }
             ("POST", "/api/tailscale/status") => {
                 if self.live.is_none() {
@@ -402,13 +418,11 @@ async fn respond(app: &App, request: Request, lang: Locale) -> Result<Response> 
         .await?
         .to_vec();
     }
-    let Some((role, route)) = auth() else {
+    let mut library = app.library.lock().unwrap();
+    let Some((role, route)) = library.auth(app.remote, &headers, &method, &path, &q) else {
         return Ok(forbidden());
     };
-    app.library
-        .lock()
-        .unwrap()
-        .dispatch((role, lang), &method, &route, &q, files, &body)
+    library.dispatch((role, lang), &method, &route, &q, files, &body)
 }
 async fn handler(State(app): State<App>, request: Request) -> Response {
     let lang = Locale::request(request.headers(), request.uri().query().unwrap_or(""));
