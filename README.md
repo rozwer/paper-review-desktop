@@ -43,7 +43,7 @@ paper-review export paper.pdf reviewed.pdf
 {"version":123,"ids":["1a2b3c4d5e","6f7a8b9c0d"]}
 ```
 
-保存した JSON には原稿全文とローカルのファイルパスが含まれます。アプリが外部の AI サービスへ原稿やコメントを自動で送信することはありません。手元の原稿ファイルを自動で書き換えることもありません。
+保存した JSON には原稿全文とローカルのファイルパスが含まれます。
 
 ## 原稿を開いてコメントを書く
 
@@ -65,11 +65,11 @@ PDF 上で指摘を付ける操作は 3 通りあります。
 
 ![一括解決で対応した2件だけを選んだ画面](docs/batch.png)
 
-AI に原稿の一部を直してもらうときは、「AIに渡す」で「修正した指摘だけ解決するよう依頼」にチェックを入れ、依頼文と編集するファイルの場所を伝えます。通常の依頼文では原稿の変更を求めません。
+AI に原稿の一部を直してもらうときは、「AIに渡す」で「修正した指摘だけ解決するよう依頼」にチェックを入れ、依頼文と編集するファイルの場所を伝えます。
 
 ## 共有用PDFで往復する
 
-右上の「共有用PDF」から「すべてのコメント」か「未解決のみ」を選び、「PDFを保存」を押すと、注釈付き PDF を 1 ファイルで書き出せます。手元の元 PDF は変わりません。
+右上の「共有用PDF」から「すべてのコメント」か「未解決のみ」を選び、「PDFを保存」を押すと、注釈付きのコピーを保存できます。
 
 書き出した共有用 PDF は、指導教員や共著者の普段の PDF ビューアで注釈を読めます。Python 版の [paper-review-local](https://github.com/rozwer/paper-review-local) と同じ形式を扱えるため、Python 版で返信や解決を付けて保存し直した共有用 PDF を受け取り、そのままやり取りを続けられます。指摘の文章だけを渡したいときは「未解決をコピー」が使えます。
 
@@ -115,19 +115,19 @@ TeX は信頼できる原稿だけを開いてください。既定では LuaLaT
 
 [Download a build](https://github.com/rozwer/paper-review-desktop/releases/latest), extract the ZIP and open `Paper Review.exe` on Windows x64 or `Paper Review.app` on Apple Silicon Macs. Choose **English** in the top bar. Drag across text to quote it, Shift-drag to mark a figure, or click to leave a pin. Check **Praise** when you want to highlight a strength. **Resolve multiple** lets you select just the comments you have addressed.
 
-**Share PDF** saves an annotated copy with quotes and replies. **Share with AI** prepares a prompt for a local agent. The JSON includes the full manuscript and local file paths. Nothing is sent automatically.
+**Share PDF** saves an annotated copy with quotes and replies. **Share with AI** prepares a prompt for a local agent. The JSON includes the full manuscript and local file paths.
 
 ## 简体中文
 
 [下载应用](https://github.com/rozwer/paper-review-desktop/releases/latest)，解压后在 Windows x64 上打开 `Paper Review.exe`，在搭载 Apple 芯片的 Mac 上打开 `Paper Review.app`。在顶部选择「简体中文」。拖动选择文字即可引用，按住 Shift 拖动可框选图表，单击可标记位置。想肯定某处的写法时，勾选「亮点」即可。点击「批量解决」，只选择已处理的评论。
 
-「分享 PDF」会生成带有批注、引文和回复的副本。「交给 AI」会为本机的 AI 助手准备提示词。导出的 JSON 包含稿件全文和本地文件路径，应用不会自动发送这些内容。
+「分享 PDF」会生成带有批注、引文和回复的副本。「交给 AI」会为本机的 AI 助手准备提示词。导出的 JSON 包含稿件全文和本地文件路径。
 
 ## 繁體中文
 
 [下載應用程式](https://github.com/rozwer/paper-review-desktop/releases/latest)，解壓縮後在 Windows x64 開啟 `Paper Review.exe`，在搭載 Apple 晶片的 Mac 開啟 `Paper Review.app`。在頂端選擇「繁體中文」。拖曳選取文字即可引用，按住 Shift 拖曳可框選圖表，點一下可標記位置。想肯定某處的寫法時，勾選「優點」即可。點選「批次解決」，只選擇已處理的留言。
 
-「分享 PDF」會產生含有註解、引文與回覆的副本。「交給 AI」會為本機的 AI 助理準備提示詞。匯出的 JSON 包含稿件全文與本機檔案路徑，應用程式不會自動傳送這些內容。
+「分享 PDF」會產生含有註解、引文與回覆的副本。「交給 AI」會為本機的 AI 助理準備提示詞。匯出的 JSON 包含稿件全文與本機檔案路徑。
 
 
 CLI の出力で使う言語は環境変数 `PAPER_REVIEW_LANG` に `ja`、`en`、`zh-Hans`、`zh-Hant` のいずれかを設定して指定できます。JSON のキーはどの言語でも同じです。
